@@ -1,0 +1,379 @@
+import React, { useState, useCallback, FC } from 'react';
+import { createRoot } from 'react-dom/client';
+
+const formConfig = {
+    title: "Oral Cavity Report",
+    sections: [
+        {
+            id: 'laterality',
+            title: "Laterality",
+            fields: [
+                { id: "laterality_value", label: "Laterality", type: "select", options: ["", "Right", "Left", "Bilateral"] },
+                { id: "location", label: "Location / Epicenter", type: "text" },
+                { id: "buccal_mucosa", label: "Buccal mucosa involvement", type: "select", options: ["", "Upper", "Lower", "Both"] },
+                { id: "retromolar_trigone_involvement", label: "Retromolar trigone involvement", type: "select", options: ["", "Upper", "Lower", "Both"] },
+                { id: "alveolus", label: "Alveolus", type: "select", options: ["", "Upper", "Lower"] },
+                { id: "lip", label: "Lip", type: "select", options: ["", "Upper", "Lower", "Angle"] }
+            ]
+        },
+        {
+            id: 'lesion',
+            title: "Lesion Characteristics",
+            fields: [
+                { id: "measurable", label: "Measurable", type: "select", options: ["", "Measurable", "Non-measurable"] },
+                { id: "size", label: "Size (cm)", type: "size", condition: (data) => data.measurable === 'Measurable' },
+                { id: "size_categories", label: "Size categories", type: "select", options: ["", "<2 cm", "2–4 cm", ">4 cm"] },
+                { id: "doi", label: "Depth of invasion (DOI) (mm)", type: "number" }
+            ]
+        },
+        {
+            id: 'disease_extent',
+            title: "Disease Extent",
+            fields: [
+                { id: "retromolar_trigone", label: "Retromolar trigone", type: "select", options: ["Not involved", "Involved"] },
+                { id: "floor_of_mouth", label: "Floor of mouth", type: "select", options: ["Not involved", "Involved"] },
+                { id: "gingivolingual_sulcus", label: "Gingivolingual sulcus", type: "select", options: ["Not involved", "Involved"] },
+                { id: "tongue", label: "Tongue", type: "select", options: ["Not involved", "Involved"] }
+            ]
+        },
+        {
+            id: 'adjacent_structures',
+            title: "Involvement of adjacent structures",
+            fields: [
+                { id: "masticator_space", label: "Masticator space", type: "select", options: ["Not involved", "Involved"] },
+                { id: "masseter_muscle", label: "Masseter muscle", type: "select", options: ["Not involved", "Involved"] },
+                { id: "infratemporal_fossa", label: "Infratemporal fossa (ITF)", type: "select", options: ["Not involved", "Involved"] },
+                { id: "high_itf_extension", label: "Extension to high ITF", type: "select", options: ["", "Present", "Absent"] },
+                { id: "retroantral_space", label: "Retroantral space", type: "select", options: ["Not involved", "Involved"] },
+                { id: "medial_pterygoid", label: "Medial pterygoid", type: "select", options: ["Not involved", "Involved"] },
+                { id: "lateral_pterygoid", label: "Lateral pterygoid", type: "select", options: ["Not involved", "Involved"] },
+                { id: "pterygoid_plates", label: "Pterygoid plates", type: "select", options: ["Not involved", "Involved"] },
+                { id: "pterygopalatine_fossa", label: "Pterygopalatine fossa", type: "select", options: ["Not involved", "Involved"] },
+                { id: "condylar_fossa", label: "Condylar fossa", type: "select", options: ["Not involved", "Involved"] },
+                { id: "maxillary_sinus", label: "Maxillary sinus", type: "select", options: ["Not involved", "Involved"] },
+                { id: "hard_palate", label: "Hard palate", type: "select", options: ["Not involved", "Involved"] },
+                { id: "skin", label: "Skin", type: "select", options: ["Not involved", "Involved"] }
+            ]
+        },
+        {
+            id: 'pni',
+            title: 'Perineural Spread',
+            fields: [
+                { id: 'pni_status', label: 'Status', type: 'select', options: ['', 'Absent', 'Present', 'Cannot be commented'] },
+                { id: 'pni_nerve', label: 'If present: Nerve involved', type: 'select', options: ['', 'V1', 'V2', 'V3'], condition: (data) => data.pni_status === 'Present' },
+            ]
+        },
+        {
+            id: 'cranial_extent',
+            title: 'Cranial extent',
+            fields: [
+                { id: 'skull_base_extension', label: 'Extension to skull base', type: 'select', options: ['', 'Absent', 'Present', 'Suspicious'] },
+                { id: 'foramen_involved', label: 'If yes: Foramen involved', type: 'select', options: ['', 'Foramen ovale', 'Foramen rotundum', 'Vidian canal', 'Greater palatine foramen'], condition: (data) => data.skull_base_extension === 'Present' || data.skull_base_extension === 'Suspicious' },
+                { id: 'intracranial_extension', label: 'Intracranial extension', type: 'select', options: ['', 'Present', 'Absent', 'Suspicious'] },
+                { id: 'cavernous_sinus', label: 'Cavernous sinus involvement', type: 'select', options: ['', 'Present', 'Absent'] },
+            ]
+        },
+        {
+            id: 'vascular',
+            title: 'Vascular Involvement',
+            fields: [
+                { id: 'vascular_status', label: 'Status', type: 'select', options: ['', 'Absent', 'Present'] },
+                { id: 'contact_angle', label: 'If present: Angle of contact', type: 'select', options: ['', '<90°', '90–179°', '180–269°', '>270°'], condition: (data) => data.vascular_status === 'Present' },
+                { id: 'ijv_status', label: 'IJV (Internal Jugular Vein) status', type: 'text' },
+            ]
+        },
+        {
+            id: 'bone',
+            title: 'Bone Status',
+            fields: [
+                { id: 'dentition', label: 'Dentition', type: 'select', options: ['', 'Absent', 'Present'] },
+                { id: 'bony_erosion', label: 'Bony erosion', type: 'select', options: ['', 'Present', 'Absent'] },
+                { id: 'cortical_invasion', label: 'Cortical bone invasion', type: 'select', options: ['', 'Present', 'Absent'] },
+                { id: 'mandible_invasion', label: 'Mandible invasion', type: 'select', options: ['', 'Present', 'Absent'] },
+                { id: 'mandibular_canal_invasion', label: 'Mandibular canal invasion', type: 'select', options: ['', 'Present', 'Absent'] },
+                { id: 'bone_invasion_pattern', label: 'Pattern of bone invasion', type: 'select', options: ['', 'Erosive', 'Invasive', 'Mixed'] },
+                { id: 'superior_extent', label: 'If mandible invasion: Superior extent', type: 'select', options: ['', 'Foramen ovale', 'Cavernous sinus'], condition: (data) => data.mandible_invasion === 'Present' },
+                { id: 'intact_mandible_height', label: 'Height of intact mandible at erosion site (mm)', type: 'number' },
+            ]
+        },
+        {
+            id: 'nodes',
+            title: 'Nodes',
+            fields: [
+                { id: 'node_count', label: 'Number of Involved Nodes', type: 'select', options: ['', 'Single', 'Multiple'] },
+                { id: 'node_laterality', label: 'Laterality', type: 'select', options: ['', 'Ipsilateral', 'Contralateral', 'Bilateral'] },
+                { id: 'node_levels', label: 'Levels Involved', type: 'select', options: ['', 'Right', 'Left', 'Both'] },
+                { id: 'node_size', label: 'Maximum Size of Largest Node (cm)', type: 'number' },
+                { id: 'ene', label: 'Extranodal Extension (ENE)', type: 'select', options: ['', 'Present', 'Absent'] },
+                { id: 'contiguous_involvement', label: 'Contiguous Involvement of Adjacent Structures', type: 'select', options: ['', 'Yes', 'No'] },
+            ]
+        },
+        {
+            id: 'other',
+            title: 'Other Findings',
+            fields: [
+                { id: 'other_oral_cavity', label: 'Oral Cavity', type: 'select_with_text', options: ['Unremarkable', 'Describe findings'] },
+                { id: 'other_tonsils_palate', label: 'Bilateral Tonsillar Fossa, Tonsils, Hard and Soft Palate', type: 'select_with_text', options: ['Free', 'Describe findings'] },
+                { id: 'other_naso_oropharynx', label: 'Naso and Oropharynx', type: 'select_with_text', options: ['Normal', 'Describe findings'] },
+                { id: 'other_salivary', label: 'Salivary Glands', type: 'select_with_text', options: ['Normal Signal Intensity', 'Describe findings'] },
+                { id: 'other_lymph', label: 'Regional Lymph Nodes', type: 'select_with_text', options: ['No Enlarged Nodes', 'Describe enlarged nodes'] },
+                { id: 'other_vessels', label: 'Major Neck Vessels', type: 'select_with_text', options: ['Normal Flow Void', 'Describe findings'] },
+            ]
+        }
+    ]
+};
+
+const getInitialState = () => {
+    const initialState: {[key: string]: any} = {};
+    formConfig.sections.forEach(section => {
+        section.fields.forEach(field => {
+            if (field.type === 'size') {
+                initialState[`${field.id}_x`] = '';
+                initialState[`${field.id}_y`] = '';
+                initialState[`${field.id}_z`] = '';
+            } else if (field.type === 'select_with_text') {
+                initialState[field.id] = field.options[0];
+                initialState[`${field.id}_details`] = '';
+            }
+             else {
+                initialState[field.id] = Array.isArray(field.options) && field.options.length > 0 && field.options[0] !== '' ? field.options[0] : '';
+            }
+        });
+    });
+    return initialState;
+};
+
+interface FormFieldProps {
+    field: {
+        id: string;
+        label: string;
+        type: string;
+        options?: string[];
+        condition?: (data: any) => boolean;
+    };
+    value: any;
+    onChange: (id: string, value: any) => void;
+    allData: any;
+}
+
+const FormField: FC<FormFieldProps> = ({ field, value, onChange, allData }) => {
+    const { id, label, type, options, condition } = field;
+
+    if (condition && !condition(allData)) {
+        return null;
+    }
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+        onChange(id, e.target.value);
+    };
+    
+    const handleSizeChange = (axis: string, val: string) => {
+        onChange(`${id}_${axis}`, val);
+    };
+
+    const handleSelectWithTextChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+        onChange(id, e.target.value);
+    };
+
+    const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+        onChange(`${id}_details`, e.target.value);
+    }
+
+    const renderInput = () => {
+        switch (type) {
+            case 'text':
+            case 'number':
+                return <input type={type} id={id} value={value[id] || ''} onChange={handleChange} />;
+            case 'select':
+                return (
+                    <select id={id} value={value[id]} onChange={handleChange}>
+                        {options!.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
+                );
+            case 'size':
+                return (
+                    <div className="size-input-group">
+                        <input type="number" value={value[`${id}_x`]} onChange={(e) => handleSizeChange('x', e.target.value)} placeholder="X" aria-label="Size in X dimension" />
+                        <span>x</span>
+                        <input type="number" value={value[`${id}_y`]} onChange={(e) => handleSizeChange('y', e.target.value)} placeholder="Y" aria-label="Size in Y dimension" />
+                        <span>x</span>
+                        <input type="number" value={value[`${id}_z`]} onChange={(e) => handleSizeChange('z', e.target.value)} placeholder="Z" aria-label="Size in Z dimension" />
+                        <span>cm</span>
+                    </div>
+                );
+            case 'select_with_text':
+                 return (
+                    <div className="input-wrapper">
+                        <select id={id} value={value[id]} onChange={handleSelectWithTextChange}>
+                             {options!.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                        </select>
+                        {value[id]?.includes('Describe') && (
+                            <textarea
+                                value={value[`${id}_details`]}
+                                onChange={handleTextareaChange}
+                                placeholder="Describe findings here..."
+                                aria-label={`${label} details`}
+                            />
+                        )}
+                    </div>
+                 );
+            default:
+                return null;
+        }
+    };
+    
+    // For select_with_text, the input wrapper is already included in the case.
+    const InputComponent = type === 'select_with_text' ? renderInput() : <div className="input-wrapper">{renderInput()}</div>;
+
+    return (
+        <div className="form-row">
+            <label htmlFor={id}>{label}</label>
+            {InputComponent}
+        </div>
+    );
+};
+
+const App = () => {
+    const [formData, setFormData] = useState(getInitialState());
+    const [report, setReport] = useState('');
+    const [copyButtonText, setCopyButtonText] = useState('Copy Report');
+
+    const handleFormChange = useCallback((id: string, value: any) => {
+        setFormData(prev => ({ ...prev, [id]: value }));
+    }, []);
+
+    const generateReport = () => {
+        let reportHtml = `<table class="report-table">
+                            <thead>
+                                <tr>
+                                    <th>Parameter</th>
+                                    <th>Finding</th>
+                                </tr>
+                            </thead>
+                            <tbody>`;
+    
+        formConfig.sections.forEach(section => {
+            const sectionRows: string[] = [];
+            section.fields.forEach(field => {
+                if (field.condition && !field.condition(formData)) {
+                    return;
+                }
+    
+                let value = formData[field.id];
+                let label = field.label;
+                let finding = '';
+    
+                if (field.type === 'size') {
+                    const x = formData[`${field.id}_x`];
+                    const y = formData[`${field.id}_y`];
+                    const z = formData[`${field.id}_z`];
+                    if (x || y || z) {
+                        finding = `${x || '?'} x ${y || '?'} x ${z || '?'} cm`;
+                    }
+                } else if (field.type === 'select_with_text') {
+                    if (value && value !== field.options![0]) {
+                        if (value.includes('Describe')) {
+                            const details = formData[`${field.id}_details`];
+                            finding = details || value;
+                        } else {
+                            finding = value;
+                        }
+                    }
+                } else if (value && value !== "" && !(Array.isArray(field.options) && value === field.options[0])) {
+                    finding = String(value);
+                }
+    
+                if (finding) {
+                    label = label.replace(/^If (present|yes|mandible invasion): /i, '');
+                    sectionRows.push(`<tr><td>${label}</td><td>${finding}</td></tr>`);
+                }
+            });
+    
+            if (sectionRows.length > 0) {
+                reportHtml += `<tr><td colspan="2" class="section-header">${section.title}</td></tr>`;
+                reportHtml += sectionRows.join('');
+            }
+        });
+    
+        reportHtml += `</tbody></table>`;
+        setReport(reportHtml);
+    };
+
+    const copyReport = () => {
+        if (!report) return;
+    
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = report;
+        let plainText = `${formConfig.title.toUpperCase()}\n\n`;
+        tempDiv.querySelectorAll('tr').forEach(tr => {
+            const isHeader = tr.querySelector('.section-header');
+            if (isHeader) {
+                plainText += `\n--- ${isHeader.textContent} ---\n`;
+            } else {
+                const cells = Array.from(tr.querySelectorAll('td, th'));
+                 if(cells.length === 2 && cells[0].textContent !== 'Parameter') { // ignore the table header row itself
+                    plainText += `${cells[0].textContent}:\t${cells[1].textContent}\n`;
+                }
+            }
+        });
+        plainText = plainText.trim();
+    
+        try {
+            const htmlBlob = new Blob([report], { type: 'text/html' });
+            const textBlob = new Blob([plainText], { type: 'text/plain' });
+            const clipboardItem = new ClipboardItem({
+                'text/html': htmlBlob,
+                'text/plain': textBlob,
+            });
+            navigator.clipboard.write([clipboardItem]).then(() => {
+                setCopyButtonText('Copied!');
+                setTimeout(() => setCopyButtonText('Copy Report'), 2000);
+            });
+        } catch (error) {
+            console.error('Rich text copy failed, falling back to plain text:', error);
+            navigator.clipboard.writeText(plainText).then(() => {
+                setCopyButtonText('Copied as text!');
+                setTimeout(() => setCopyButtonText('Copy Report'), 2000);
+            });
+        }
+    };
+
+    return (
+        <>
+            <h1>{formConfig.title}</h1>
+            <form onSubmit={(e) => e.preventDefault()}>
+                {formConfig.sections.map(section => (
+                    <fieldset key={section.id}>
+                        <legend>{section.title}</legend>
+                        {section.fields.map(field => (
+                            <FormField
+                                key={field.id}
+                                field={field}
+                                value={formData}
+                                onChange={handleFormChange}
+                                allData={formData}
+                            />
+                        ))}
+                    </fieldset>
+                ))}
+                <div className="button-container">
+                    <button type="button" className="primary-button" onClick={generateReport}>Generate Report</button>
+                </div>
+            </form>
+
+            {report && (
+                <div className="report-output">
+                    <h2>Generated Report</h2>
+                    <div className="report-container" dangerouslySetInnerHTML={{ __html: report }} />
+                    <div className="button-container">
+                        <button type="button" className="secondary-button" onClick={copyReport}>{copyButtonText}</button>
+                    </div>
+                </div>
+            )}
+        </>
+    );
+};
+
+const container = document.getElementById('root');
+const root = createRoot(container!);
+root.render(<App />);
